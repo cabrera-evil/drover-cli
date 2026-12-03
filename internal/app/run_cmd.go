@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
-	"strings"
 	"syscall"
 	"time"
 
@@ -88,6 +87,9 @@ func runOrchestrated(cmd *cobra.Command, args []string, up bool) error {
 		_, err = orchestrator.Up(ctx, d, req)
 	} else {
 		_, err = orchestrator.Down(ctx, d, req)
+	}
+	if err != nil && ctx.Err() != nil && errs.ExitCode(err) != errs.ExitInterrupted {
+		return cancelled()
 	}
 
 	return err
@@ -190,21 +192,13 @@ func (shellRunner) Run(ctx context.Context, dir string, env map[string]string, c
 	for k, v := range env {
 		c.Env = append(c.Env, k+"="+v)
 	}
-	if out, err := c.CombinedOutput(); err != nil {
+	// Output is discarded: it may echo env values (R49).
+	if err := c.Run(); err != nil {
 		return &errs.Error{Code: errs.CodeRunFailed, Message: "stop command failed: " + err.Error(),
-			Fix: "run it by hand to see why: " + cmd + "\n" + lastLine(out)}
+			Fix: "run it by hand to see why: " + cmd}
 	}
 
 	return nil
-}
-
-func lastLine(b []byte) string {
-	lines := slices.DeleteFunc(strings.Split(string(b), "\n"), func(s string) bool { return s == "" })
-	if len(lines) == 0 {
-		return ""
-	}
-
-	return lines[len(lines)-1]
 }
 
 func interactive(cmd *cobra.Command) bool {

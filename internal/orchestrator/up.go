@@ -73,6 +73,9 @@ type built struct {
 // workspaces this run created and returns DRV-INTERRUPTED.
 func Up(ctx context.Context, d Deps, r Request) (Result, error) {
 	var res Result
+	if err := r.overlap(); err != nil {
+		return res, err
+	}
 	names := r.selected()
 	if err := Preflight(r.Config, names, d.Ports); err != nil {
 		return res, err
@@ -142,6 +145,23 @@ func (r Request) selected() []string {
 	return slices.DeleteFunc(slices.Clone(r.Config.Order), func(n string) bool { return !want[n] })
 }
 
+// overlap rejects a process selected by two groups: it would get a pane in each but run in only one.
+func (r Request) overlap() error {
+	owner := map[string]string{}
+	for _, g := range slices.Sorted(maps.Keys(r.Groups)) {
+		for _, n := range r.Groups[g] {
+			if first, ok := owner[n]; ok {
+				return preflightErr(errs.CodeGroupOverlap, n,
+					fmt.Sprintf("process %q is selected by groups %q and %q", n, first, g),
+					"start the groups separately, or narrow one with --preset or its tags")
+			}
+			owner[n] = g
+		}
+	}
+
+	return nil
+}
+
 // reconcile drops state entries whose workspace is gone and returns the stack's owned groups.
 func reconcile(ctx context.Context, d Deps, stack string) (map[string]state.Group, error) {
 	live, err := d.Mux.ListWorkspaces(ctx)
@@ -185,10 +205,19 @@ func cleanup(d Deps, stack string, made []built) {
 }
 
 // build creates the group workspace, splits one pane per process, renames the panes and records state.
-func build(ctx context.Context, d Deps, r Request, g string) (built, error) {
+func build(ctx context.Context, d Deps, r Request, g string) (b built, err error) {
 	cfg := r.Config
 	procs := r.Groups[g]
-	b := built{group: g, panes: map[string]string{}}
+	b = built{group: g, panes: map[string]string{}}
+	defer func() {
+		// A cancelled run closes b through Up's cleanup; any other failure must not leave an unowned workspace.
+		if err != nil && b.id != "" && ctx.Err() == nil {
+			if cerr := d.Mux.CloseWorkspace(context.WithoutCancel(ctx), b.id); cerr != nil {
+				fmt.Fprintf(d.Reporter, "%s: could not close workspace %s: %v\n", g, b.id, cerr)
+			}
+			b.id = ""
+		}
+	}()
 	label := cmp.Or(cfg.Groups[g].Label, g)
 	created, err := d.Mux.CreateWorkspace(ctx, cfg.Processes[procs[0]].Cwd, label)
 	if err != nil {
@@ -270,8 +299,14 @@ func paneCommand(d Deps, name string, p config.Process) (string, error) {
 		return "", err
 	}
 
+	// Truncate now: the readiness check may poll before the pane's supervisor truncates it.
+	logPath := filepath.Join(d.LogDir, name+".log")
+	if err := os.WriteFile(logPath, nil, 0o600); err != nil {
+		return "", &errs.Error{Code: errs.CodeRunFailed, File: logPath, Message: "cannot reset log file"}
+	}
+
 	return runner.PaneCommand(d.SelfBin, runner.PaneSpec{
-		Name: name, LogPath: filepath.Join(d.LogDir, name+".log"), EnvScript: script,
+		Name: name, LogPath: logPath, EnvScript: script,
 		Restart: cmp.Or(p.Restart, restartNever), Max: p.RestartMax, Cmd: p.Cmd,
 	}), nil
 }

@@ -134,6 +134,7 @@ type fakeMux struct {
 	next    int
 	panes   map[string]int
 	created []string
+	failOp  string // op that returns an error
 }
 
 func (f *fakeMux) ListWorkspaces(ctx context.Context) ([]mux.Workspace, error) {
@@ -168,6 +169,9 @@ func (f *fakeMux) SplitPane(ctx context.Context, paneID string, dir mux.Directio
 		return "", err
 	}
 	f.rec.add(opSplit, paneID, string(dir), cwd)
+	if f.failOp == opSplit {
+		return "", errors.New("split failed")
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	ws, _, _ := strings.Cut(paneID, ":")

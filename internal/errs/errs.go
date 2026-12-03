@@ -34,6 +34,7 @@ const (
 	CodeEnvFileInvalid     = "DRV-ENVFILE-INVALID"
 	CodeRunFailed          = "DRV-RUN-FAILED"
 	CodeInterrupted        = "DRV-INTERRUPTED"
+	CodeGroupOverlap       = "DRV-GROUP-OVERLAP"
 )
 
 // Error is a user-facing error. It must never carry env or env_file values.

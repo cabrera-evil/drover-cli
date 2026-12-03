@@ -362,3 +362,57 @@ func assertEnvScript(t *testing.T, path string) {
 		t.Errorf("env script lacks the values: %v", err)
 	}
 }
+
+// A process in two groups would run in only one of its panes: Up rejects the overlap before creating anything.
+func TestUpRejectsProcessInTwoGroups(t *testing.T) {
+	h := newHarness(t)
+	cfg := twoProcs(h)
+	cfg.Groups["other"] = config.Group{Label: "other"}
+	req := orchestrator.Request{Config: cfg, Stack: stackName,
+		Groups: map[string][]string{groupWeb: {procDB, procAPI}, "other": {procDB}}}
+	_, err := orchestrator.Up(t.Context(), h.deps(), req)
+	var e *errs.Error
+	if !errors.As(err, &e) || e.Code != errs.CodeGroupOverlap || errs.ExitCode(err) != errs.ExitPreflight {
+		t.Fatalf("want %s exit 4, got %v", errs.CodeGroupOverlap, err)
+	}
+	if !strings.Contains(err.Error(), procDB) {
+		t.Errorf("error must name the process: %q", err)
+	}
+	if calls := h.rec.snapshot(); len(calls) != 0 {
+		t.Errorf("mux saw calls: %v", calls)
+	}
+}
+
+// A mux failure after the workspace exists closes it: drover would never own an unrecorded workspace.
+func TestUpClosesWorkspaceWhenBuildFails(t *testing.T) {
+	h := newHarness(t)
+	h.mux.failOp = opSplit
+	_, err := orchestrator.Up(t.Context(), h.deps(), h.request(twoProcs(h), false, procDB, procAPI))
+	if err == nil {
+		t.Fatal("want error")
+	}
+	if len(h.mux.created) != 1 || h.mux.isLive(h.mux.created[0]) {
+		t.Errorf("half-built workspace left open: %v", h.rec.snapshot())
+	}
+	if _, ok := h.group(groupWeb); ok {
+		t.Error("state recorded for a failed build")
+	}
+}
+
+// A log left by a previous run is truncated before the pane starts, so a stale ready line cannot match.
+func TestUpTruncatesStaleLogBeforeStart(t *testing.T) {
+	h := newHarness(t)
+	if err := os.MkdirAll(h.logDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	logPath := filepath.Join(h.logDir, procDB+".log")
+	if err := os.WriteFile(logPath, []byte("listening (old run)\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.hook[procDB] = func() {
+		if b, _ := os.ReadFile(logPath); len(b) != 0 {
+			t.Errorf("stale log visible to the readiness check: %q", b)
+		}
+	}
+	mustUp(t, h, h.request(twoProcs(h), false, procDB, procAPI))
+}
