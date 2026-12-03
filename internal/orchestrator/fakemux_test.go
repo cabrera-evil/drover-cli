@@ -350,8 +350,8 @@ func (h *harness) deps() orchestrator.Deps {
 		Mux:   h.mux,
 		Store: h.store,
 		Ports: h.ports,
-		NewChecker: func(p config.Process, _ int) (probe.Checker, error) {
-			return &fakeChecker{h: h, name: strings.TrimPrefix(p.Cmd, "serve ")}, nil
+		NewChecker: func(name string, _ config.Process, _ int) (probe.Checker, error) {
+			return &fakeChecker{h: h, name: name}, nil
 		},
 		Clock:          h.clock,
 		Runner:         h.runner,

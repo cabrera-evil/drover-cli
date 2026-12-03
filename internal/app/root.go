@@ -20,9 +20,20 @@ func NewRootCmd(version string) *cobra.Command {
 		SilenceErrors: true,
 	}
 	root.SetOut(os.Stdout)
-	root.PersistentFlags().String("config", "", "path to a drover.yaml (overrides discovery)")
+	root.CompletionOptions.DisableDefaultCmd = true // newCompletionCmd replaces it
+	pf := root.PersistentFlags()
+	pf.String("config", "", "path to a drover.yaml (overrides discovery)")
+	pf.String("stack", "", "stack name to use when several stack files are discovered")
+	pf.CountP("verbose", "v", "log each external call with its duration (repeatable)")
+	pf.BoolP("quiet", "q", false, "print errors only")
+	pf.Bool("no-color", false, "disable colour (NO_COLOR is honoured too)")
+	pf.Bool("json", false, "machine-readable output where supported")
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError(err) })
-	root.AddCommand(newConfigCmd(), newStacksCmd(), newUpdateCmd(version))
+	root.AddCommand(
+		newUpCmd(), newDownCmd(), newStatusCmd(), newLogsCmd(),
+		newConfigCmd(), newStacksCmd(), newInitCmd(), newDoctorCmd(),
+		newVersionCmd(version), newCompletionCmd(), newUpdateCmd(version), newInternalRunCmd(),
+	)
 
 	return root
 }

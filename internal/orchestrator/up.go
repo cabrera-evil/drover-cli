@@ -1,6 +1,7 @@
 package orchestrator
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -37,7 +38,7 @@ type Deps struct {
 	Mux            mux.Multiplexer
 	Store          *state.Store
 	Ports          PortChecker
-	NewChecker     func(p config.Process, port int) (probe.Checker, error)
+	NewChecker     func(name string, p config.Process, port int) (probe.Checker, error)
 	Clock          probe.Clock
 	Runner         CommandRunner
 	Reporter       io.Writer // readiness panel and status lines
@@ -188,7 +189,7 @@ func build(ctx context.Context, d Deps, r Request, g string) (built, error) {
 	cfg := r.Config
 	procs := r.Groups[g]
 	b := built{group: g, panes: map[string]string{}}
-	label := cmpOr(cfg.Groups[g].Label, g)
+	label := cmp.Or(cfg.Groups[g].Label, g)
 	created, err := d.Mux.CreateWorkspace(ctx, cfg.Processes[procs[0]].Cwd, label)
 	if err != nil {
 		return b, err
@@ -271,7 +272,7 @@ func paneCommand(d Deps, name string, p config.Process) (string, error) {
 
 	return runner.PaneCommand(d.SelfBin, runner.PaneSpec{
 		Name: name, LogPath: filepath.Join(d.LogDir, name+".log"), EnvScript: script,
-		Restart: cmpOr(p.Restart, restartNever), Max: p.RestartMax, Cmd: p.Cmd,
+		Restart: cmp.Or(p.Restart, restartNever), Max: p.RestartMax, Cmd: p.Cmd,
 	}), nil
 }
 
@@ -300,7 +301,7 @@ func awaitWave(ctx context.Context, d Deps, cfg *config.Config, wave []string) e
 	for _, n := range wave {
 		p := cfg.Processes[n]
 		wg.Go(func() {
-			c, err := d.NewChecker(p, p.Port.Value)
+			c, err := d.NewChecker(n, p, p.Port.Value)
 			if err != nil {
 				results <- result{name: n, err: err}
 
@@ -350,12 +351,4 @@ func awaitWave(ctx context.Context, d Deps, cfg *config.Config, wave []string) e
 	}
 
 	return errors.Join(errList...)
-}
-
-func cmpOr(a, b string) string {
-	if a != "" {
-		return a
-	}
-
-	return b
 }

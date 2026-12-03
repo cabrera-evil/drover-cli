@@ -60,6 +60,20 @@ func activePath(cmd *cobra.Command) (string, error) {
 			Fix: "create a drover.yaml, add one under ~/.config/drover/stacks/, or pass --config",
 		}
 	}
+	if name, _ := cmd.Flags().GetString("stack"); name != "" {
+		names := make([]string, 0, len(srcs))
+		for _, s := range srcs {
+			if s.Name == name {
+				return s.Path, nil
+			}
+			names = append(names, s.Name)
+		}
+
+		return "", &errs.Error{
+			Code: errs.CodeNotFound, Message: fmt.Sprintf("no stack named %q (found: %s)", name, strings.Join(names, ", ")),
+			Exit: errs.ExitConfig, Fix: "run drover stacks to list stack names",
+		}
+	}
 
 	return srcs[0].Path, nil
 }
