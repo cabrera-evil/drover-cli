@@ -9,10 +9,11 @@ import (
 
 // Process exit codes (R71). Success is 0 and runtime failures are 1.
 const (
-	ExitUsage     = 2
-	ExitConfig    = 3
-	ExitPreflight = 4
-	ExitReadiness = 5
+	ExitUsage       = 2
+	ExitConfig      = 3
+	ExitPreflight   = 4
+	ExitReadiness   = 5
+	ExitInterrupted = 130
 )
 
 // Stable error codes (R73), slug style DRV-AREA-NAME. Codes are never reused.
@@ -32,6 +33,7 @@ const (
 	CodeHerdrNotFound      = "DRV-HERDR-NOT-FOUND"
 	CodeEnvFileInvalid     = "DRV-ENVFILE-INVALID"
 	CodeRunFailed          = "DRV-RUN-FAILED"
+	CodeInterrupted        = "DRV-INTERRUPTED"
 )
 
 // Error is a user-facing error. It must never carry env or env_file values.
