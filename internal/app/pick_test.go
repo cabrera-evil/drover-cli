@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cabrera-evil/drover-cli/internal/config"
 	"github.com/cabrera-evil/drover-cli/internal/errs"
 )
 
@@ -77,5 +78,22 @@ func TestEveryCommandHelp(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+// The builtin `all` preset duplicates "every process": the preset picker lists it once.
+func TestPresetOptionsSkipBuiltinAll(t *testing.T) {
+	cfg := &config.Config{
+		Order:     []string{"a"},
+		Processes: map[string]config.Process{"a": {Tags: []string{"x"}}},
+		Groups:    map[string]config.Group{"g": {TagsAny: []string{"x"}}},
+		Presets:   map[string]config.Preset{"all": {TagsAny: []string{"*"}}, "only-x": {TagsAll: []string{"x"}}},
+	}
+	got := make([]string, 0, 2)
+	for _, o := range presetOptions(cfg, []string{"g"}) {
+		got = append(got, o.label)
+	}
+	if !slices.Equal(got, []string{"every process", "only-x"}) {
+		t.Errorf("preset options = %v", got)
 	}
 }

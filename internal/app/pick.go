@@ -76,13 +76,21 @@ func pick(cmd *cobra.Command, cfg *config.Config, up bool) ([]string, string, er
 	if !up || preset != "" || len(cfg.Presets) == 0 {
 		return chosen, preset, nil
 	}
-	opts = []option{{"", "every process", previewOf(cfg, chosen, "")}}
-	for _, name := range slices.Sorted(maps.Keys(cfg.Presets)) {
-		opts = append(opts, option{name, name, previewOf(cfg, chosen, name)})
-	}
-	preset, err = p.choose("preset", opts)
+	preset, err = p.choose("preset", presetOptions(cfg, chosen))
 
 	return chosen, preset, err
+}
+
+// presetOptions lists "every process" then each preset, skipping the builtin `all` it duplicates.
+func presetOptions(cfg *config.Config, groups []string) []option {
+	opts := []option{{"", "every process", previewOf(cfg, groups, "")}}
+	for _, name := range slices.Sorted(maps.Keys(cfg.Presets)) {
+		if name != pickAll {
+			opts = append(opts, option{name, name, previewOf(cfg, groups, name)})
+		}
+	}
+
+	return opts
 }
 
 func (p picker) choose(label string, opts []option) (string, error) {
