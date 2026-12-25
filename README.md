@@ -67,6 +67,7 @@ presets:                   # tag filters applied on top of a group: drover up ba
 ```
 
 - Layouts: `default` (first pane left, the rest stacked right), `main-vertical`, `columns`, `rows`, or a split tree (`split: columns|rows`, `children: [...]`).
+- Panes: each process runs on its own terminal, so colour, typing and dev-server shortcuts work as in any pane. Ctrl+C stops the process without restarting it and leaves you at the pane's shell.
 - Logs: an ANSI-stripped copy of every process's output goes to `logdir` (default `~/.local/state/drover/logs/<stack>/`).
 - Env values are never printed. They reach the process through a `0600` script that is sourced before the command.
 - A stack without `groups` is started as one workspace named after the stack.

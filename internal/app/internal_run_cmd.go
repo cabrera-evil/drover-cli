@@ -7,6 +7,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/charmbracelet/x/term"
 	"github.com/spf13/cobra"
 
 	"github.com/cabrera-evil/drover-cli/internal/errs"
@@ -24,6 +25,9 @@ func newInternalRunCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			o.Cmd = strings.Join(args, " ")
 			o.Stdout = cmd.OutOrStdout()
+			if term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd()) {
+				o.Terminal = os.Stdin
+			}
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 			defer stop()
 			code, err := runner.Run(ctx, o)

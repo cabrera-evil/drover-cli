@@ -34,6 +34,7 @@ type Options struct {
 	Restart   string // "never" or "on-failure"
 	Max       int    // on-failure restarts; 0 = unlimited
 	Stdout    io.Writer
+	Terminal  *os.File // the pane's terminal; set = Cmd runs on a pty, nil = pipes and no stdin
 	Sleep     func(ctx context.Context, d time.Duration) // backoff between restarts; nil = real sleep
 }
 
@@ -43,5 +44,6 @@ type Options struct {
 // (log unopenable, start failure), never contains env values. Cancelling ctx kills the child's
 // whole process group (unix; tiny interface, unix impl tested on the current OS) and Run returns;
 // ctx is checked before every restart.
+// With Terminal set, a child ended by Ctrl+C is not restarted and Run returns 0; log lines end in LF.
 func Run(ctx context.Context, o Options) (int, error)
 ```
